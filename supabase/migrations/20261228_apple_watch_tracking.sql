@@ -2,7 +2,7 @@
 -- Ejecutar una sola vez en Supabase > SQL Editor.
 create table if not exists public.apple_watch_datos (
  id uuid primary key default gen_random_uuid(),
- entrenamiento_id bigint not null unique references public.entrenamientos(id) on delete cascade,
+ entrenamiento_id uuid not null unique references public.entrenamientos(id) on delete cascade,
  usuaria_id uuid not null references auth.users(id) on delete cascade,
  fc_media integer,
  fc_maxima integer,
@@ -15,7 +15,7 @@ create table if not exists public.apple_watch_datos (
 );
 create table if not exists public.apple_watch_fotos (
  id uuid primary key default gen_random_uuid(),
- entrenamiento_id bigint not null references public.entrenamientos(id) on delete cascade,
+ entrenamiento_id uuid not null references public.entrenamientos(id) on delete cascade,
  usuaria_id uuid not null references auth.users(id) on delete cascade,
  storage_path text not null unique,
  created_at timestamptz not null default now()
