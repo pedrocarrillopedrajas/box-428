@@ -298,24 +298,24 @@ async function readAppleWatchScreenshot(file){
  const worker=await appleWatchOcrWorkerPromise;
  const result=await worker.recognize(file);
  const raw=String(result?.data?.text||'');
- const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
- const all=lines.join(' \\n ');
+ const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const all=lines.join(' ');
  const findValue=labels=>{
   const re=new RegExp('(?:'+labels+')','i');
   for(let i=0;i<lines.length;i++){
    if(re.test(lines[i])){
     const chunk=[lines[i],lines[i+1]||'',lines[i+2]||''].join(' ');
     const after=chunk.replace(re,' ');
-    const m=after.match(/(?:^|[^\\d])([0-9]{1,3}(?:[.,][0-9]+)?)(?!\\d)/);
+    const m=after.match(/(?:^|[^\d])([0-9]{1,3}(?:[.,][0-9]+)?)(?!\d)/);
     if(m){const n=Number(m[1].replace(',','.'));if(Number.isFinite(n))return n}
    }
   }
   return null;
  };
  const duration=(()=>{
-  const m=all.match(/(?:total time|duration|duraci[oó]n|tiempo total|workout time)[^\\d]{0,20}(\\d{1,2}:)?(\\d{1,2}:\\d{2})/i);
+  const m=all.match(/(?:total time|duration|duraci[oó]n|tiempo total|workout time)[^\d]{0,20}(\d{1,2}:)?(\d{1,2}:\d{2})/i);
   if(!m)return null;
-  const parts=m[0].match(/(\\d{1,2}:)?(\\d{1,2}):(\\d{2})$/);
+  const parts=m[0].match(/(\d{1,2}:)?(\d{1,2}):(\d{2})$/);
   if(!parts)return null;
   return parts[1]?Number(parts[1].slice(0,-1))*60+Number(parts[2])+Number(parts[3])/60:Number(parts[2])+Number(parts[3])/60;
  })();
@@ -364,10 +364,14 @@ async function bindWatchPanels(c){
      errors.push('La foto se guardó, pero no se pudo leer el texto: '+(error?.message||String(error)));
     }
    }
+   const retained={};
+   for(const key of ['fc_media','fc_maxima','calorias_activas','calorias_totales','duracion_min'])retained[key]=p.querySelector('[data-watch-field="'+key+'"]')?.value||'';
+   const retainedZones=p.querySelector('[data-watch-zones]')?.value||'';
    await refresh();
    const current=document.querySelector('[data-watch-panel="'+id+'"]');
    if(current){
-    // Mantener los valores reconocidos visibles tras actualizar el historial.
+    for(const [key,value] of Object.entries(retained)){const input=current.querySelector('[data-watch-field="'+key+'"]');if(input&&value!=='')input.value=value}
+    const zoneInput=current.querySelector('[data-watch-zones]');if(zoneInput&&retainedZones)zoneInput.value=retainedZones;
     const msg=errors.length?errors.join(' · '):(recognized?'Texto detectado. Comprueba y corrige los campos antes de guardar.':'La foto está guardada, pero no se han reconocido datos con suficiente claridad. Puedes introducirlos manualmente.');
     const node=current.querySelector('[data-watch-status]');if(node)node.textContent=msg;
    }
