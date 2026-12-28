@@ -192,9 +192,11 @@ function boxCleanReps(reps){let x=boxMeta(reps);return x?x.reps:String(reps||'')
 function boxMetaPrefix(meta,reps){return '[[BOX428:'+JSON.stringify(meta)+']] '+(reps||'')}
 function renderBlockTraining(c,editId=null){
  const editing=editId?rows.find(x=>String(x.id)===String(editId)&&x.usuaria_id===user.id):null;
- c.innerHTML='<h2>'+(editing?'Editar entrenamiento':'Crear entrenamiento')+'</h2><form id="train"><div class="trainhead"><label>Fecha<input name="fecha" type="date" required></label><label>Tipo<select name="tipo"><option>Hybrid</option><option>WOD</option><option>Funcional</option></select></label></div><div id="blocks"></div><button type="button" id="addblock">+ Añadir bloque</button><button>'+(editing?'Guardar cambios':'Guardar entreno')+'</button>'+(editing?'<button type="button" id="cancel-edit">Cancelar edición</button>':'')+'</form><section class="exercise-library"><h3>Biblioteca de ejercicios</h3><p>Busca en inglés o español y pulsa «Añadir» para incorporar el ejercicio al bloque seleccionado. Si aún no has creado bloques, se creará uno automáticamente.</p><input id="libsearch" placeholder="Buscar ejercicio…"><div id="libgrid" class="libgrid"></div><small id="libfeedback" aria-live="polite"></small></section>';
+ c.innerHTML='<h2>'+(editing?'Editar entrenamiento':'Crear entrenamiento')+'</h2><form id="train"><div class="trainhead"><label>Fecha<input name="fecha" type="date" required></label><label>Tipo<select name="tipo"><option>Hybrid</option><option>WOD</option><option>Funcional</option><option>Caminata libre</option></select></label></div><div id="blocks"></div><button type="button" id="addblock">+ Añadir bloque</button><button>'+(editing?'Guardar cambios':'Guardar entreno')+'</button>'+(editing?'<button type="button" id="cancel-edit">Cancelar edición</button>':'')+'</form><section id="exercise-library" class="exercise-library"><h3>Biblioteca de ejercicios</h3><p>Busca en inglés o español y pulsa «Añadir» para incorporar el ejercicio al bloque seleccionado. Si aún no has creado bloques, se creará uno automáticamente.</p><input id="libsearch" placeholder="Buscar ejercicio…"><div id="libgrid" class="libgrid"></div><small id="libfeedback" aria-live="polite"></small></section>';
  const f=c.querySelector('#train'),blocks=c.querySelector('#blocks');f.fecha.value=editing?.fecha||new Date().toISOString().slice(0,10);if(editing)f.tipo.value=editing.tipo;
  const library=[...BOX_EXERCISES];let activeBlock=null;
+ const syncTrainingType=()=>{const walking=f.tipo.value==='Caminata libre';blocks.hidden=walking;c.querySelector('#addblock').hidden=walking;c.querySelector('#exercise-library').hidden=walking;if(walking){blocks.replaceChildren();activeBlock=null}};
+ f.tipo.addEventListener('change',syncTrainingType);
  const drawLibrary=()=>{let q=norm(c.querySelector('#libsearch').value);let items=library.filter(x=>norm(x.en+' '+x.es+' '+x.group).includes(q));c.querySelector('#libgrid').innerHTML=items.map(x=>'<article class="libtile"><button type="button" class="libphoto-button" data-library-detail="'+esc(x.en)+'" aria-label="Ver explicación de '+esc(x.es)+'"><img loading="lazy" src="'+x.image+'" alt="'+esc(x.en)+'" onerror="this.hidden=true"><span class="photo-hint">Ver técnica</span></button><b>'+esc(x.en)+'</b><span>'+esc(x.es)+'</span><small>'+esc(x.group)+'</small><button type="button" data-library-add="'+esc(x.en)+'">+ Añadir</button></article>').join('')||'<p>No hay coincidencias.</p>'};
  c.querySelector('#libsearch').oninput=drawLibrary;drawLibrary();
  blocks.addEventListener('focusin',e=>{let b=e.target.closest('.training-block');if(b)activeBlock=b});
@@ -236,7 +238,8 @@ function renderBlockTraining(c,editId=null){
   (preset.exercises||[{}]).forEach(x=>addExercise(b,x));return b
  };
  c.querySelector('#addblock').onclick=()=>addBlock({format:'Fuerza'});
- if(editing){const groups=new Map();for(const ex of editing.ejercicios||[]){const parsed=boxMeta(ex.repeticiones),meta=parsed?.meta||{b:'Ejercicios',f:'Fuerza'};const key=JSON.stringify(meta);if(!groups.has(key))groups.set(key,{meta,exercises:[]});groups.get(key).exercises.push({id:ex.id,nombre:ex.nombre,peso:ex.peso,porcentaje:ex.porcentaje,repeticiones:parsed?parsed.reps:ex.repeticiones||''})}for(const g of groups.values())addBlock({name:g.meta.b,format:g.meta.f||'Fuerza',rounds:g.meta.r,duration:g.meta.d,interval:g.meta.i,exercises:g.exercises});}
+ if(editing&&editing.tipo!=='Caminata libre'){const groups=new Map();for(const ex of editing.ejercicios||[]){const parsed=boxMeta(ex.repeticiones),meta=parsed?.meta||{b:'Ejercicios',f:'Fuerza'};const key=JSON.stringify(meta);if(!groups.has(key))groups.set(key,{meta,exercises:[]});groups.get(key).exercises.push({id:ex.id,nombre:ex.nombre,peso:ex.peso,porcentaje:ex.porcentaje,repeticiones:parsed?parsed.reps:ex.repeticiones||''})}for(const g of groups.values())addBlock({name:g.meta.b,format:g.meta.f||'Fuerza',rounds:g.meta.r,duration:g.meta.d,interval:g.meta.i,exercises:g.exercises});}
+ syncTrainingType();
  const cancel=c.querySelector('#cancel-edit');if(cancel)cancel.onclick=()=>{editingTrainingId=null;tab='Historial';render()};
  f.onsubmit=async e=>{
   e.preventDefault();
@@ -253,7 +256,7 @@ function renderBlockTraining(c,editId=null){
      x.nombre=canonical(x.nombre);x.repeticiones=boxMetaPrefix(meta,reps.join(' · '));delete x.maximo_minuto;es.push(x)
     }
    }
-   if(!es.length){showSaveError('Añade al menos un ejercicio con nombre.');return}
+   if(!es.length&&f.tipo.value!=='Caminata libre'){showSaveError('Añade al menos un ejercicio con nombre.');return}
    const before=rows.slice(),records=newRecords(es.map(x=>({...x,repeticiones:boxCleanReps(x.repeticiones)})),f.fecha.value);
    if(editing){
     const parent=await db.from('entrenamientos').update({fecha:f.fecha.value,tipo:f.tipo.value}).eq('id',editing.id).eq('usuaria_id',user.id);
@@ -272,8 +275,8 @@ function renderBlockTraining(c,editId=null){
    }
    const parent=await db.from('entrenamientos').insert({usuaria_id:user.id,fecha:f.fecha.value,tipo:f.tipo.value}).select().single();
    if(parent.error)throw parent.error;
-   const result=await db.from('ejercicios').insert(es.map(x=>{const y={...x,peso:x.peso===''?0:Number(x.peso),porcentaje:x.porcentaje===''?null:Number(x.porcentaje),entrenamiento_id:parent.data.id};delete y.id;return y}));
-   if(result.error){await db.from('entrenamientos').delete().eq('id',parent.data.id);throw result.error}
+   if(es.length){const result=await db.from('ejercicios').insert(es.map(x=>{const y={...x,peso:x.peso===''?0:Number(x.peso),porcentaje:x.porcentaje===''?null:Number(x.porcentaje),entrenamiento_id:parent.data.id};delete y.id;return y}));
+    if(result.error){await db.from('entrenamientos').delete().eq('id',parent.data.id);throw result.error}}
    tab='Historial';await refresh();
    if(profile.rol==='usuaria'){let m=await db.rpc('actualizar_medallas');if(m.error)err(m.error);else await celebrate(m.data||[],records,newLeads(before,rows,new Date().toLocaleDateString('sv-SE').slice(0,7)))}
   }catch(error){showSaveError('No se han podido guardar los cambios: '+(error?.message||String(error)))}
