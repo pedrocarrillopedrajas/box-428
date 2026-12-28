@@ -257,19 +257,19 @@ function renderBlockTraining(c,editId=null){
     if(parent.error)throw parent.error;
     const oldIds=(editing.ejercicios||[]).map(x=>String(x.id)),keptIds=es.filter(x=>x.id).map(x=>String(x.id));
     for(const x of es.filter(x=>x.id)){
-     const payload={...x,peso:x.peso===''?null:Number(x.peso),porcentaje:x.porcentaje===''?null:Number(x.porcentaje),entrenamiento_id:editing.id};
+     const payload={...x,peso:x.peso===''?0:Number(x.peso),porcentaje:x.porcentaje===''?null:Number(x.porcentaje),entrenamiento_id:editing.id};
      const result=await db.from('ejercicios').update(payload).eq('id',x.id).eq('entrenamiento_id',editing.id);
      if(result.error)throw result.error;
     }
     const added=es.filter(x=>!x.id);
-    if(added.length){const result=await db.from('ejercicios').insert(added.map(x=>{const y={...x,peso:x.peso===''?null:Number(x.peso),porcentaje:x.porcentaje===''?null:Number(x.porcentaje),entrenamiento_id:editing.id};delete y.id;return y}));if(result.error)throw result.error}
+    if(added.length){const result=await db.from('ejercicios').insert(added.map(x=>{const y={...x,peso:x.peso===''?0:Number(x.peso),porcentaje:x.porcentaje===''?null:Number(x.porcentaje),entrenamiento_id:editing.id};delete y.id;return y}));if(result.error)throw result.error}
     const removed=oldIds.filter(id=>!keptIds.includes(id));
     if(removed.length){const result=await db.from('ejercicios').delete().in('id',removed);if(result.error)throw result.error}
     editingTrainingId=null;tab='Historial';await refresh();return;
    }
    const parent=await db.from('entrenamientos').insert({usuaria_id:user.id,fecha:f.fecha.value,tipo:f.tipo.value}).select().single();
    if(parent.error)throw parent.error;
-   const result=await db.from('ejercicios').insert(es.map(x=>{const y={...x,peso:x.peso===''?null:Number(x.peso),porcentaje:x.porcentaje===''?null:Number(x.porcentaje),entrenamiento_id:parent.data.id};delete y.id;return y}));
+   const result=await db.from('ejercicios').insert(es.map(x=>{const y={...x,peso:x.peso===''?0:Number(x.peso),porcentaje:x.porcentaje===''?null:Number(x.porcentaje),entrenamiento_id:parent.data.id};delete y.id;return y}));
    if(result.error){await db.from('entrenamientos').delete().eq('id',parent.data.id);throw result.error}
    tab='Historial';await refresh();
    if(profile.rol==='usuaria'){let m=await db.rpc('actualizar_medallas');if(m.error)err(m.error);else await celebrate(m.data||[],records,newLeads(before,rows,new Date().toLocaleDateString('sv-SE').slice(0,7)))}
