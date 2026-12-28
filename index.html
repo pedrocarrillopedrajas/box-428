@@ -190,12 +190,12 @@ const BOX_EXERCISES=[
 {en:'Box Jumps',es:'Saltos al cajón',image:'https://games-assets.crossfit.com/s3fs-public/IndE6-BurpeeJump-sjkdnwuey7614gsb.JPG',group:'Piernas'},
 {en:'Devil Press',es:'Burpee con dos mancuernas hasta arriba',image:'https://i0.wp.com/www.muscleandfitness.com/wp-content/uploads/2020/01/MU0516_FE_HIITX_23.jpg?quality=86&strip=all',group:'Cuerpo completo'},
 {en:'Push-Up',es:'Flexión de brazos',image:'https://img.youtube.com/vi/_l3ySVKYVJ8/hqdefault.jpg',group:'Pecho'},
-{en:'Bench Press',es:'Press de banca con barra',image:'https://img.youtube.com/vi/4Y2ZdHCOXok/hqdefault.jpg',group:'Pecho'},
+{en:'Bench Press',es:'Press de banca con barra',image:'https://img.youtube.com/vi/rT7DgCr-3pg/hqdefault.jpg',group:'Pecho'},
 {en:'Power Clean',es:'Cargada de potencia',image:'https://i.ytimg.com/vi/GK8-w_R--fA/hqdefault.jpg',group:'Halterofilia'},
 {en:'Hang Squat Clean',es:'Cargada colgante en sentadilla',image:'https://i.ytimg.com/vi/PTA1IhWReCY/hqdefault.jpg',group:'Halterofilia'},
 {en:'Burpees Over the Bar',es:'Burpees saltando por encima de la barra',image:'https://games-assets.crossfit.com/s3fs-public/2023-08/23Games_BurpeeOverBar.jpg',group:'Cuerpo completo'},
 {en:'400 m Run',es:'Carrera de 400 metros',image:'https://images.unsplash.com/photo-1552674605-db6ffd4facb5?w=900&auto=format&fit=crop',group:'Cardio'},
-{en:'Push Press',es:'Empuje de hombros con impulso',image:'https://i.ytimg.com/vi/7sS5W9Y0s8M/hqdefault.jpg',group:'Hombros'}
+{en:'Push Press',es:'Empuje de hombros con impulso',image:'https://i.ytimg.com/vi/1UdZ196kz_I/hqdefault.jpg',group:'Hombros'}
 ];
 function boxMeta(reps){let m=String(reps||'').match(/^\[\[BOX428:([^\]]+)\]\]\s*/);if(!m)return null;try{return {meta:JSON.parse(m[1]),reps:String(reps).slice(m[0].length)}}catch{return null}}
 function boxCleanReps(reps){let x=boxMeta(reps);return x?x.reps:String(reps||'')}
