@@ -285,19 +285,95 @@ function watchPanelHTML(r){
  const data=watchRows.find(x=>String(x.entrenamiento_id)===String(r.id))||{};
  const photos=watchPhotos.filter(x=>String(x.entrenamiento_id)===String(r.id));
  const fields=[['fc_media','FC media (ppm)','number'],['fc_maxima','FC máxima (ppm)','number'],['calorias_activas','Calorías activas','number'],['calorias_totales','Calorías totales','number'],['duracion_min','Duración (min)','number']];
- return `<div class="watch-panel" data-watch-panel="${r.id}"><h3>⌚ Datos Apple Watch</h3><p class="watch-note">Añade las capturas del resumen y de las pulsaciones. BOX 4.28 intentará reconocer sus datos automáticamente.</p><div class="watch-actions"><label>📷 Hacer fotografía<input type="file" accept="image/*" capture="environment" data-watch-camera="${r.id}"></label><label>🖼️ Elegir de galería<input type="file" accept="image/*" multiple data-watch-gallery="${r.id}"></label></div><div class="watch-photos" data-watch-photos>${photos.map(p=>`<div class="watch-photo" data-photo-id="${p.id}"><span class="watch-note">${p.analisis_estado==='completado'?'✓ Captura analizada':p.analisis_estado==='error'?'⚠ Error de análisis':'Análisis pendiente'}</span>${p.analisis_error?`<small class="watch-note">${esc(p.analisis_error)}</small>`:''}<button type="button" data-watch-analyse="${p.id}">${p.analisis_estado==='completado'?'Reanalizar':'Analizar'}</button><button type="button" data-watch-delete="${p.id}">×</button></div>`).join('')}</div><h4>Datos del entrenamiento</h4><div class="watch-metrics">${fields.map(([k,label,type])=>`<label>${label}<input type="${type}" min="0" step="1" data-watch-field="${k}" value="${data[k]??''}" placeholder="—"></label>`).join('')}</div><label class="watch-note">Notas / zonas cardíacas<textarea data-watch-zones placeholder="Se rellenarán si aparecen en las capturas; también puedes corregirlas." rows="2">${esc(data.zonas||'')}</textarea></label><button type="button" class="watch-save" data-watch-save="${r.id}">Guardar datos Apple Watch</button><small class="watch-note" data-watch-status aria-live="polite"></small></div>`;
+ return `<div class="watch-panel" data-watch-panel="${r.id}"><h3>⌚ Datos Apple Watch</h3><p class="watch-note">Añade capturas del resumen y de las pulsaciones. El reconocimiento se realiza gratis en este dispositivo; revisa los datos detectados antes de guardarlos.</p><div class="watch-actions"><label>📷 Hacer fotografía<input type="file" accept="image/*" capture="environment" data-watch-camera="${r.id}"></label><label>🖼️ Elegir de galería<input type="file" accept="image/*" multiple data-watch-gallery="${r.id}"></label></div><div class="watch-photos" data-watch-photos>${photos.map(p=>`<div class="watch-photo" data-photo-id="${p.id}"><span class="watch-note">✓ Fotografía guardada</span><button type="button" data-watch-delete="${p.id}">×</button></div>`).join('')}</div><h4>Datos del entrenamiento</h4><div class="watch-metrics">${fields.map(([k,label,type])=>`<label>${label}<input type="${type}" min="0" step="1" data-watch-field="${k}" value="${data[k]??''}" placeholder="—"></label>`).join('')}</div><label class="watch-note">Notas / zonas cardíacas<textarea data-watch-zones placeholder="Se rellenarán si aparecen en las capturas; también puedes corregirlas." rows="2">${esc(data.zonas||'')}</textarea></label><button type="button" class="watch-save" data-watch-save="${r.id}">Guardar datos Apple Watch</button><small class="watch-note" data-watch-status aria-live="polite"></small></div>`;
+}
+let appleWatchOcrWorkerPromise;
+async function readAppleWatchScreenshot(file){
+ if(!appleWatchOcrWorkerPromise){
+  appleWatchOcrWorkerPromise=import('https://cdn.jsdelivr.net/npm/tesseract.js@5/+esm').then(async mod=>{
+   const worker=await mod.createWorker('eng');
+   return worker;
+  }).catch(error=>{appleWatchOcrWorkerPromise=null;throw error});
+ }
+ const worker=await appleWatchOcrWorkerPromise;
+ const result=await worker.recognize(file);
+ const raw=String(result?.data?.text||'');
+ const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const all=lines.join(' \\n ');
+ const findValue=labels=>{
+  const re=new RegExp('(?:'+labels+')','i');
+  for(let i=0;i<lines.length;i++){
+   if(re.test(lines[i])){
+    const chunk=[lines[i],lines[i+1]||'',lines[i+2]||''].join(' ');
+    const after=chunk.replace(re,' ');
+    const m=after.match(/(?:^|[^\\d])([0-9]{1,3}(?:[.,][0-9]+)?)(?!\\d)/);
+    if(m){const n=Number(m[1].replace(',','.'));if(Number.isFinite(n))return n}
+   }
+  }
+  return null;
+ };
+ const duration=(()=>{
+  const m=all.match(/(?:total time|duration|duraci[oó]n|tiempo total|workout time)[^\\d]{0,20}(\\d{1,2}:)?(\\d{1,2}:\\d{2})/i);
+  if(!m)return null;
+  const parts=m[0].match(/(\\d{1,2}:)?(\\d{1,2}):(\\d{2})$/);
+  if(!parts)return null;
+  return parts[1]?Number(parts[1].slice(0,-1))*60+Number(parts[2])+Number(parts[3])/60:Number(parts[2])+Number(parts[3])/60;
+ })();
+ const zones=lines.filter(x=>/(zone|zona|z[1-5]|heart rate|frecuencia)/i.test(x)).join('\\n');
+ return {
+  text:raw,
+  values:{
+   fc_media:findValue('(?:average|avg\\.?|media|promedio)\\s*(?:heart\\s*rate|frecuencia\\s*card[ií]aca|\\bhr\\b|\\bbpm\\b|\\bppm\\b)'),
+   fc_maxima:findValue('(?:maximum|max\\.?|m[aá]xima)\\s*(?:heart\\s*rate|frecuencia\\s*card[ií]aca|\\bhr\\b|\\bbpm\\b|\\bppm\\b)'),
+   calorias_activas:findValue('(?:active\\s*calories|calor[ií]as\\s*activas)'),
+   calorias_totales:findValue('(?:total\\s*calories|calor[ií]as\\s*totales)'),
+   duracion_min:duration
+  },
+  zones
+ };
 }
 async function bindWatchPanels(c){
  if(watchSchemaError){c.querySelectorAll('[data-watch-panel]').forEach(p=>{let n=p.querySelector('[data-watch-status]');if(n)n.textContent='Pendiente de configurar el almacenamiento Apple Watch en Supabase.'});return}
  for(const p of c.querySelectorAll('[data-watch-panel]')){
   const id=p.dataset.watchPanel,status=p.querySelector('[data-watch-status]');
-  const analyse=async(photoId)=>{status.textContent='Analizando captura con inteligencia artificial…';const result=await db.functions.invoke('apple-watch-analizar',{body:{photo_id:photoId}});if(result.error){status.textContent='La captura se ha guardado, pero no se pudo analizar: '+(result.error.message||result.error);return false}if(result.data?.error){status.textContent=result.data.error;return false}status.textContent='Captura analizada. He rellenado los datos que he podido reconocer.';await refresh();return true};
-  const upload=async files=>{if(!files?.length)return;status.textContent='Subiendo y analizando fotografía(s)…';let errors=[];for(const file of files){if(!file.type.startsWith('image/')){errors.push('Solo se admiten imágenes.');continue}const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-80)||'apple-watch.jpg',path=user.id+'/'+id+'/'+crypto.randomUUID()+'-'+safe;const up=await db.storage.from('apple-watch').upload(path,file,{contentType:file.type,upsert:false});if(up.error){errors.push('No se pudo subir la imagen: '+up.error.message);continue}const ins=await db.from('apple_watch_fotos').insert({entrenamiento_id:id,usuaria_id:user.id,storage_path:path}).select('id').single();if(ins.error){await db.storage.from('apple-watch').remove([path]);errors.push('No se pudo registrar la imagen: '+ins.error.message);continue}const ai=await db.functions.invoke('apple-watch-analizar',{body:{photo_id:ins.data.id}});if(ai.error)errors.push('La imagen se guardó, pero falta configurar el análisis automático: '+ai.error.message);else if(ai.data?.error)errors.push(ai.data.error)}
-   await refresh();const current=document.querySelector('[data-watch-panel="'+id+'"] [data-watch-status]');if(current)current.textContent=errors.length?errors.join(' · '):'Fotografía(s) guardada(s) y analizada(s). Revisa los datos detectados antes de guardarlos definitivamente.';
+  const upload=async files=>{
+   if(!files?.length)return;
+   status.textContent='Guardando fotografía(s)…';
+   let errors=[],recognized=0;
+   for(const file of files){
+    if(!file.type.startsWith('image/')){errors.push('Solo se admiten imágenes.');continue}
+    const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-80)||'apple-watch.jpg',path=user.id+'/'+id+'/'+crypto.randomUUID()+'-'+safe;
+    const up=await db.storage.from('apple-watch').upload(path,file,{contentType:file.type,upsert:false});
+    if(up.error){errors.push('No se pudo subir la imagen: '+up.error.message);continue}
+    const ins=await db.from('apple_watch_fotos').insert({entrenamiento_id:id,usuaria_id:user.id,storage_path:path}).select('id').single();
+    if(ins.error){await db.storage.from('apple-watch').remove([path]);errors.push('No se pudo registrar la imagen: '+ins.error.message);continue}
+    status.textContent='Fotografía guardada. Leyendo el texto en este dispositivo…';
+    try{
+     const ocr=await readAppleWatchScreenshot(file);
+     const panel=document.querySelector('[data-watch-panel="'+id+'"]');
+     if(panel){
+      for(const [key,value] of Object.entries(ocr.values)){
+       const input=panel.querySelector('[data-watch-field="'+key+'"]');
+       if(input&&input.value.trim()===''&&value!==null)input.value=String(Math.round(value*10)/10);
+      }
+      const zones=panel.querySelector('[data-watch-zones]');
+      if(zones&&zones.value.trim()===''&&ocr.zones)zones.value=ocr.zones;
+     }
+     if(Object.values(ocr.values).some(v=>v!==null)||ocr.zones)recognized++;
+    }catch(error){
+     errors.push('La foto se guardó, pero no se pudo leer el texto: '+(error?.message||String(error)));
+    }
+   }
+   await refresh();
+   const current=document.querySelector('[data-watch-panel="'+id+'"]');
+   if(current){
+    // Mantener los valores reconocidos visibles tras actualizar el historial.
+    const msg=errors.length?errors.join(' · '):(recognized?'Texto detectado. Comprueba y corrige los campos antes de guardar.':'La foto está guardada, pero no se han reconocido datos con suficiente claridad. Puedes introducirlos manualmente.');
+    const node=current.querySelector('[data-watch-status]');if(node)node.textContent=msg;
+   }
   };
   p.querySelector('[data-watch-camera]').onchange=e=>upload([...e.target.files]);
   p.querySelector('[data-watch-gallery]').onchange=e=>upload([...e.target.files]);
-  p.querySelectorAll('[data-watch-analyse]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await analyse(b.dataset.watchAnalyse)}finally{if(b.isConnected)b.disabled=false}});
   p.querySelector('[data-watch-save]').onclick=async()=>{const b=p.querySelector('[data-watch-save]');b.disabled=true;status.textContent='Guardando…';const payload={entrenamiento_id:id,usuaria_id:user.id,zonas:p.querySelector('[data-watch-zones]').value.trim()||null};for(const k of ['fc_media','fc_maxima','calorias_activas','calorias_totales','duracion_min']){const v=p.querySelector('[data-watch-field="'+k+'"]').value;payload[k]=v===''?null:Number(v)}try{const old=watchRows.find(x=>String(x.entrenamiento_id)===String(id));const q=old?await db.from('apple_watch_datos').update(payload).eq('id',old.id).eq('usuaria_id',user.id):await db.from('apple_watch_datos').insert(payload);if(q.error)throw q.error;await refresh()}catch(e){status.textContent='No se pudieron guardar los datos: '+(e.message||e)}finally{if(b.isConnected)b.disabled=false}};
   p.querySelectorAll('[data-watch-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Eliminar esta fotografía del entrenamiento?'))return;const photo=watchPhotos.find(x=>String(x.id)===String(b.dataset.watchDelete));if(!photo)return;const rm=await db.storage.from('apple-watch').remove([photo.storage_path]);if(rm.error){status.textContent=rm.error.message;return}const del=await db.from('apple_watch_fotos').delete().eq('id',photo.id).eq('usuaria_id',user.id);if(del.error){status.textContent=del.error.message;return}await refresh()});
   const gallery=p.querySelector('[data-watch-photos]');for(const photo of watchPhotos.filter(x=>String(x.entrenamiento_id)===String(id))){const signed=await db.storage.from('apple-watch').createSignedUrl(photo.storage_path,3600);if(signed.error)continue;const tile=gallery.querySelector('[data-photo-id="'+photo.id+'"]');if(tile)tile.insertAdjacentHTML('afterbegin','<img loading="lazy" src="'+esc(signed.data.signedUrl)+'" alt="Captura Apple Watch">')}
