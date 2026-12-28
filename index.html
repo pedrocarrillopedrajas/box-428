@@ -236,34 +236,45 @@ function renderBlockTraining(c,editId=null){
  if(editing){const groups=new Map();for(const ex of editing.ejercicios||[]){const parsed=boxMeta(ex.repeticiones),meta=parsed?.meta||{b:'Ejercicios',f:'Fuerza'};const key=JSON.stringify(meta);if(!groups.has(key))groups.set(key,{meta,exercises:[]});groups.get(key).exercises.push({id:ex.id,nombre:ex.nombre,peso:ex.peso,porcentaje:ex.porcentaje,repeticiones:parsed?parsed.reps:ex.repeticiones||''})}for(const g of groups.values())addBlock({name:g.meta.b,format:g.meta.f||'Fuerza',rounds:g.meta.r,duration:g.meta.d,interval:g.meta.i,exercises:g.exercises});}
  const cancel=c.querySelector('#cancel-edit');if(cancel)cancel.onclick=()=>{editingTrainingId=null;tab='Historial';render()};
  f.onsubmit=async e=>{
-  e.preventDefault();let es=[];
-  for(const b of [...blocks.querySelectorAll('.training-block')]){
-   let meta={b:clean(b.querySelector('.block-name').value),f:b.querySelector('.block-format').value,r:b.querySelector('.block-rounds').value||null,d:b.querySelector('.block-duration').value||null,i:b.querySelector('.block-interval').value||null};
-   for(const d of b.querySelectorAll('.exercise')){
-    let x=Object.fromEntries([...d.querySelectorAll('input')].map(i=>[i.name,i.value]));if(d.dataset.exerciseId)x.id=d.dataset.exerciseId;if(!clean(x.nombre))continue;
-    let reps=[];if(x.repeticiones.trim())reps.push(x.repeticiones.trim());if(x.maximo_minuto!=='')reps.push('1 min: '+x.maximo_minuto+' repeticiones');
-    x.nombre=canonical(x.nombre);x.repeticiones=boxMetaPrefix(meta,reps.join(' · '));delete x.maximo_minuto;es.push(x)
+  e.preventDefault();
+  const btn=f.querySelector('button:not([type])'),originalLabel=btn.textContent;
+  btn.disabled=true;btn.textContent='Guardando…';
+  const showSaveError=message=>{let box=c.querySelector('#save-feedback');if(!box){box=document.createElement('p');box.id='save-feedback';box.className='error';f.append(box)}box.textContent=message};
+  try{
+   let es=[];
+   for(const b of [...blocks.querySelectorAll('.training-block')]){
+    let meta={b:clean(b.querySelector('.block-name').value),f:b.querySelector('.block-format').value,r:b.querySelector('.block-rounds').value||null,d:b.querySelector('.block-duration').value||null,i:b.querySelector('.block-interval').value||null};
+    for(const d of b.querySelectorAll('.exercise')){
+     let x=Object.fromEntries([...d.querySelectorAll('input')].map(i=>[i.name,i.value]));if(d.dataset.exerciseId)x.id=d.dataset.exerciseId;if(!clean(x.nombre))continue;
+     let reps=[];if(x.repeticiones.trim())reps.push(x.repeticiones.trim());if(x.maximo_minuto!=='')reps.push('1 min: '+x.maximo_minuto+' repeticiones');
+     x.nombre=canonical(x.nombre);x.repeticiones=boxMetaPrefix(meta,reps.join(' · '));delete x.maximo_minuto;es.push(x)
+    }
    }
-  }
-  if(!es.length)return err('Añade al menos un ejercicio con nombre.');
-  let before=rows.slice(),records=newRecords(es.map(x=>({...x,repeticiones:boxCleanReps(x.repeticiones)})),f.fecha.value);
-  let btn=f.querySelector('button:not([type])');btn.disabled=true;
-  if(editing){
-   let parent=await db.from('entrenamientos').update({fecha:f.fecha.value,tipo:f.tipo.value}).eq('id',editing.id).eq('usuaria_id',user.id);
-   if(parent.error){btn.disabled=false;return err(parent.error)}
-   const oldIds=(editing.ejercicios||[]).map(x=>String(x.id)),keptIds=es.filter(x=>x.id).map(x=>String(x.id));
-   const payload=es.map(x=>{const y={...x,peso:x.peso===''?null:Number(x.peso),porcentaje:x.porcentaje===''?null:Number(x.porcentaje),entrenamiento_id:editing.id};return y});
-   let q=payload.length?await db.from('ejercicios').upsert(payload):{error:null};
-   if(q.error){btn.disabled=false;return err(q.error)}
-   const removed=oldIds.filter(id=>!keptIds.includes(id));
-   if(removed.length){let d=await db.from('ejercicios').delete().in('id',removed);if(d.error){btn.disabled=false;return err(d.error)}}
-   editingTrainingId=null;tab='Historial';await refresh();return;
-  }
-  let r=await db.from('entrenamientos').insert({usuaria_id:user.id,fecha:f.fecha.value,tipo:f.tipo.value}).select().single();
-  if(r.error){btn.disabled=false;return err(r.error)}
-  let q=await db.from('ejercicios').insert(es.map(x=>({...x,peso:x.peso===''?null:Number(x.peso),porcentaje:x.porcentaje===''?null:Number(x.porcentaje),entrenamiento_id:r.data.id})));
-  if(q.error){await db.from('entrenamientos').delete().eq('id',r.data.id);btn.disabled=false;return err(q.error)}
-  tab='Historial';await refresh();if(profile.rol==='usuaria'){let m=await db.rpc('actualizar_medallas');if(m.error)err(m.error);else await celebrate(m.data||[],records,newLeads(before,rows,new Date().toLocaleDateString('sv-SE').slice(0,7)))}
+   if(!es.length){showSaveError('Añade al menos un ejercicio con nombre.');return}
+   const before=rows.slice(),records=newRecords(es.map(x=>({...x,repeticiones:boxCleanReps(x.repeticiones)})),f.fecha.value);
+   if(editing){
+    const parent=await db.from('entrenamientos').update({fecha:f.fecha.value,tipo:f.tipo.value}).eq('id',editing.id).eq('usuaria_id',user.id);
+    if(parent.error)throw parent.error;
+    const oldIds=(editing.ejercicios||[]).map(x=>String(x.id)),keptIds=es.filter(x=>x.id).map(x=>String(x.id));
+    for(const x of es.filter(x=>x.id)){
+     const payload={...x,peso:x.peso===''?null:Number(x.peso),porcentaje:x.porcentaje===''?null:Number(x.porcentaje),entrenamiento_id:editing.id};
+     const result=await db.from('ejercicios').update(payload).eq('id',x.id).eq('entrenamiento_id',editing.id);
+     if(result.error)throw result.error;
+    }
+    const added=es.filter(x=>!x.id);
+    if(added.length){const result=await db.from('ejercicios').insert(added.map(x=>{const y={...x,peso:x.peso===''?null:Number(x.peso),porcentaje:x.porcentaje===''?null:Number(x.porcentaje),entrenamiento_id:editing.id};delete y.id;return y}));if(result.error)throw result.error}
+    const removed=oldIds.filter(id=>!keptIds.includes(id));
+    if(removed.length){const result=await db.from('ejercicios').delete().in('id',removed);if(result.error)throw result.error}
+    editingTrainingId=null;tab='Historial';await refresh();return;
+   }
+   const parent=await db.from('entrenamientos').insert({usuaria_id:user.id,fecha:f.fecha.value,tipo:f.tipo.value}).select().single();
+   if(parent.error)throw parent.error;
+   const result=await db.from('ejercicios').insert(es.map(x=>{const y={...x,peso:x.peso===''?null:Number(x.peso),porcentaje:x.porcentaje===''?null:Number(x.porcentaje),entrenamiento_id:parent.data.id};delete y.id;return y}));
+   if(result.error){await db.from('entrenamientos').delete().eq('id',parent.data.id);throw result.error}
+   tab='Historial';await refresh();
+   if(profile.rol==='usuaria'){let m=await db.rpc('actualizar_medallas');if(m.error)err(m.error);else await celebrate(m.data||[],records,newLeads(before,rows,new Date().toLocaleDateString('sv-SE').slice(0,7)))}
+  }catch(error){showSaveError('No se han podido guardar los cambios: '+(error?.message||String(error)))}
+  finally{if(btn.isConnected){btn.disabled=false;btn.textContent=originalLabel}}
  };
 }
 
