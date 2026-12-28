@@ -172,7 +172,7 @@ const BOX_EXERCISES=[
 {en:'Box Jumps',es:'Saltos al cajón',image:'https://games-assets.crossfit.com/s3fs-public/IndE6-BurpeeJump-sjkdnwuey7614gsb.JPG',group:'Piernas'},
 {en:'Devil Press',es:'Burpee con dos mancuernas hasta arriba',image:'https://i0.wp.com/www.muscleandfitness.com/wp-content/uploads/2020/01/MU0516_FE_HIITX_23.jpg?quality=86&strip=all',group:'Cuerpo completo'}
 ];
-function boxMeta(reps){let m=String(reps||'').match(/^\\[\\[BOX428:([^\\]]+)\\]\\]\\s*/);if(!m)return null;try{return {meta:JSON.parse(m[1]),reps:String(reps).slice(m[0].length)}}catch{return null}}
+function boxMeta(reps){let m=String(reps||'').match(/^\[\[BOX428:([^\]]+)\]\]\s*/);if(!m)return null;try{return {meta:JSON.parse(m[1]),reps:String(reps).slice(m[0].length)}}catch{return null}}
 function boxCleanReps(reps){let x=boxMeta(reps);return x?x.reps:String(reps||'')}
 function boxMetaPrefix(meta,reps){return '[[BOX428:'+JSON.stringify(meta)+']] '+(reps||'')}
 function renderBlockTraining(c){
