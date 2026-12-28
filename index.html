@@ -99,6 +99,34 @@
   .trainhead { grid-template-columns: minmax(0, 1fr) !important; gap: 8px !important; }
 }
 
+
+/* Alineación real del texto de fecha en Chrome, Edge y Safari */
+.trainhead input[type="date"] {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  text-align-last: center !important;
+  padding-inline: 8px !important;
+  font-variant-numeric: tabular-nums;
+}
+.trainhead input[type="date"]::-webkit-datetime-edit {
+  display: flex;
+  justify-content: center;
+  flex: 1 1 auto;
+  text-align: center;
+  padding: 0;
+}
+.trainhead input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+.trainhead input[type="date"]::-webkit-calendar-picker-indicator {
+  margin: 0 0 0 6px;
+  flex: 0 0 auto;
+}
+
 </style><header><h1>BOX 4.28</h1>¡Las Diviloves más fuertes de <img class="flag" alt="España" src="https://upload.wikimedia.org/wikipedia/en/9/9a/Flag_of_Spain.svg">!</header><main id="app">Cargando…</main><script type="module">
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 const db=createClient('https://yaxsbchspeenxwkkddli.supabase.co','sb_publishable_4Ft6qI5DMJ-SBMrfXBsvMQ_P7jlyFJ8');const app=document.querySelector('#app');let user,profile,rows=[],people=[],tab='Inicio';const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const err=e=>{document.querySelector('#msg').textContent=e.message||e};const today=()=>new Date().toLocaleDateString('en-CA');const MEDS=[['En prácticas','🥉',1,'Primer entrenamiento','#cd8754'],['Imparable','🔥',3,'Días en una misma semana','#ff7940'],['Fuertuda','💪',5,'Récords personales','#ebbf35'],['En modo bestia','⚡',20,'Entrenamientos','#f6d34c'],['Todoterreno','🌟',15,'Ejercicios diferentes','#45d5a1'],['Que no falla','🎯',4,'Semanas seguidas con 2 días','#63a9ff'],['De élite','💎',50,'Entrenamientos','#b29aff'],['Legendaria','👑',100,'Entrenamientos','#ffd700'],["De hierro", "🏋️", 10, "Entrenamientos", "#a8a9ad"],["Reina del cubatita", "🍹", 5, "Semanas con 3 días", "#e8a332"],["Superándose", "📈", 10, "Mejora porcentual", "#35b978"],["Romperrécords", "💥", 3, "Récords en una sesión", "#e85d45"],["Pilas recargadas", "🔋", 1, "Regreso tras 14 días", "#49b9cf"],["Divilove híbrida", "🤸", 10, "Sesiones de cada tipo", "#9874db"],["Mes perfecto", "📅", 8, "Días en un mes", "#3a91d8"],["La máquina", "🦾", 25, "Récords personales", "#d45b93"],["Enciclopedia del BOX", "🧠", 30, "Ejercicios distintos", "#37a99c"],["Sin límites", "🚀", 10, "Ejercicios mejorados", "#e27c32"],["La veterana", "🏆", 150, "Entrenamientos", "#d8b34b"],["Diosa del BOX", "👑", 200, "Entrenamientos", "#a26ae5"],["Madrugadora del sábado", "🌞", 1, "Entrenar un sábado", "#ffd700"],["Doblete", "✨", 1, "Hybrid y WOD el mismo día", "#aabbff"],["Trío de meses", "🗓️", 3, "Meses con 8 días", "#33bb99"],["Coleccionista", "🎁", 5, "Ejercicios mejorados", "#ee99aa"],["Maratón de variedad", "🎨", 8, "Ejercicios distintos en una sesión", "#ff9955"]];let draft=[];let catalog=[];const norm=s=>String(s??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('es');const clean=s=>String(s??'').trim().replace(/\s+/g,' ');const canonical=s=>clean(s).toLocaleUpperCase('es');
