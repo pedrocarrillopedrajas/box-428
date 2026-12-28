@@ -156,14 +156,31 @@
 /* El modo Caminata libre oculta por completo los bloques y la biblioteca. */
 #blocks[hidden], #addblock[hidden], #exercise-library[hidden] { display: none !important; }
  .training-notes-label{display:block;margin:14px 0 18px;color:#ffda25;font-weight:800}.training-notes-label textarea{display:block;margin-top:8px;min-height:105px;resize:vertical;line-height:1.5;color:#fff}.training-note{border-left-color:#ffda25}.training-note p{white-space:normal;line-height:1.55;overflow-wrap:anywhere}
-/* Alineación uniforme de todos los botones «Añadir ejercicio» */
-.training-block > .add-ex {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 48px;
-  margin: 12px 0 8px;
-  text-align: center;
+/* Alineación uniforme de «Añadir ejercicio» en todos los bloques */
+#blocks .training-block > button.add-ex,
+.training-block > button.add-ex {
+  display: block !important;
+  box-sizing: border-box !important;
+  position: static !important;
+  float: none !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  min-height: 48px !important;
+  margin: 12px 0 8px !important;
+  padding: 12px 18px !important;
+  align-self: stretch !important;
+  justify-self: stretch !important;
+  text-align: center !important;
+  transform: none;
+}
+@media (max-width: 600px) {
+  #blocks .training-block > button.add-ex,
+  .training-block > button.add-ex {
+    width: 100% !important;
+    margin-inline: 0 !important;
+    min-height: 48px !important;
+  }
 }
 </style><header><h1>BOX 4.28</h1>¡Las Diviloves más fuertes de <img class="flag" alt="España" src="https://upload.wikimedia.org/wikipedia/en/9/9a/Flag_of_Spain.svg">!</header><main id="app">Cargando…</main><script type="module">
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
