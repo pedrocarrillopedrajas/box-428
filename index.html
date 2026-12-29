@@ -446,11 +446,11 @@ async function readAppleWatchScreenshot(file){
    return null;
   };
   const findLabeledUnitNumber=(labels,unit,min=1,max=5000)=>{
-   const re=new RegExp('(?:'+labels+')','i'),u=new RegExp('^\\\\s*('+unit+')\\\\b','i');
+   const re=new RegExp('(?:'+labels+')','i'),numberWithUnit=/(?:^|[^0-9])([0-9]{1,4})\s*(?:m|meters|metres|metros)\b/i;
    for(let i=0;i<lines.length;i++){
     const match=lines[i].match(re);if(!match)continue;
     const pos=lines[i].search(re),area=[lines[i].slice(pos+match[0].length),lines[i+1]||'',lines[i+2]||''].join(' ').slice(0,180);
-    const candidates=[...area.matchAll(/(?:^|[^0-9])([0-9]{1,4})(?=\\\\s*(?:m|meters|metres|metros)\\\\b)/gi)].map(m=>Number(m[1])).filter(n=>Number.isFinite(n)&&n>=min&&n<=max);
+    const candidates=[...area.matchAll(/(?:^|[^0-9])([0-9]{1,4})\s*(?:m|meters|metres|metros)\b/gi)].map(m=>Number(m[1])).filter(n=>Number.isFinite(n)&&n>=min&&n<=max);
     if(candidates.length)return candidates[0];
    }
    return null;
