@@ -396,14 +396,21 @@ async function readAppleWatchScreenshot(file){
  const raw=String(result?.data?.text||'');
  const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const all=lines.join(' ');
- const findValue=labels=>{
+ const findValue=(labels,kind='number')=>{
   const re=new RegExp('(?:'+labels+')','i');
   for(let i=0;i<lines.length;i++){
    if(re.test(lines[i])){
     const chunk=[lines[i],lines[i+1]||'',lines[i+2]||''].join(' ');
     const after=chunk.replace(re,' ');
-    const m=after.match(/(?:^|[^\d])([0-9]{1,3}(?:[.,][0-9]+)?)(?!\d)/);
-    if(m){const n=Number(m[1].replace(',','.'));if(Number.isFinite(n))return n}
+    const tokens=[...after.matchAll(/[0-9]+(?:[.,][0-9]+)?/g)].map(m=>Number(m[0].replace(',','.'))).filter(Number.isFinite);
+    const joined=[...after.matchAll(/(?:^|\\D)([0-9])\\s+([0-9])\\s+([0-9])(?:\\D|$)/g)].map(m=>Number(m[1]+m[2]+m[3]));
+    const candidates=[...tokens,...joined];
+    if(candidates.length){
+     let n=candidates[0];
+     if(kind==='calories'&&n<20){const plausible=candidates.find(v=>v>=50&&v<=3000);if(plausible!==undefined)n=plausible}
+     if(kind==='distance'&&n>100&&n<=1000)n=n/100;
+     return n;
+    }
    }
   }
   return null;
@@ -421,10 +428,10 @@ async function readAppleWatchScreenshot(file){
   values:{
    fc_media:findValue('(?:average|avg\\.?|media|promedio)\\s*(?:heart\\s*rate|frecuencia\\s*card[ií]aca|\\bhr\\b|\\bbpm\\b|\\bppm\\b)'),
    fc_maxima:findValue('(?:maximum|max\\.?|m[aá]xima)\\s*(?:heart\\s*rate|frecuencia\\s*card[ií]aca|\\bhr\\b|\\bbpm\\b|\\bppm\\b)'),
-   calorias_activas:findValue('(?:active\\s*calories|calor[ií]as\\s*activas)'),
-   calorias_totales:findValue('(?:total\\s*calories|calor[ií]as\\s*totales)'),
+   calorias_activas:findValue('(?:active\\s*calories|calor[ií]as\\s*activas)','calories'),
+   calorias_totales:findValue('(?:total\\s*calories|calor[ií]as\\s*totales)','calories'),
    duracion_min:duration,
-   distancia_km:findValue('(?:distance|distancia)'),
+   distancia_km:findValue('(?:distance|distancia)','distance'),
    ritmo_min_km:(()=>{const m=all.match(/(?:average\\s*pace|avg\\.?\\s*pace|ritmo\\s*medio|ritmo|pace)[^0-9]{0,20}(\\d{1,2}):(\\d{2})/i);return m?Number(m[1])+Number(m[2])/60:null})(),
    pasos:findValue('(?:steps|pasos)'),
    desnivel_m:findValue('(?:elevation\\s*gain|desnivel\\s*positivo|ascenso)')
