@@ -355,19 +355,11 @@ function renderBlockTraining(c,editId=null){
    if(es.length){const result=await db.from('ejercicios').insert(es.map(x=>{const y={...x,peso:x.peso===''?0:Number(x.peso),porcentaje:x.porcentaje===''?null:Number(x.porcentaje),entrenamiento_id:parent.data.id};delete y.id;return y}));
     if(result.error){await db.from('entrenamientos').delete().eq('id',parent.data.id);throw result.error}}
    if(f.tipo.value==='Caminata libre'){
-    const uploadedPaths=[];
-    for(const file of walkPhotoFiles){
-     const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-80)||'apple-watch.jpg',path=user.id+'/'+parent.data.id+'/'+crypto.randomUUID()+'-'+safe;
-     const up=await db.storage.from('apple-watch').upload(path,file,{contentType:file.type,upsert:false});
-     if(up.error){if(uploadedPaths.length)await db.storage.from('apple-watch').remove(uploadedPaths);await db.from('apple_watch_fotos').delete().eq('entrenamiento_id',parent.data.id);await db.from('entrenamientos').delete().eq('id',parent.data.id);throw new Error('No se pudieron subir todas las capturas: '+up.error.message)}
-     uploadedPaths.push(path);
-     const photo=await db.from('apple_watch_fotos').insert({entrenamiento_id:parent.data.id,usuaria_id:user.id,storage_path:path});
-     if(photo.error){await db.storage.from('apple-watch').remove(uploadedPaths);await db.from('apple_watch_fotos').delete().eq('entrenamiento_id',parent.data.id);await db.from('entrenamientos').delete().eq('id',parent.data.id);throw photo.error}
-    }
+    // Las capturas solo se procesan localmente para OCR y no se almacenan.
     const metrics={entrenamiento_id:parent.data.id,usuaria_id:user.id};
     for(const k of ['fc_media','fc_maxima','calorias_activas','calorias_totales','duracion_min','distancia_km','ritmo_min_km','pasos','desnivel_m']){const input=walkValues.querySelector('[data-walk-value="'+k+'"]');const v=input?input.value:(walkOcrValues[k]??'');metrics[k]=k==='duracion_min'||k==='ritmo_min_km'?parseWalkDuration(v):(v===''||v==null?null:Number(v))}
     const saved=await db.from('apple_watch_datos').insert(metrics);
-    if(saved.error){if(uploadedPaths.length)await db.storage.from('apple-watch').remove(uploadedPaths);await db.from('apple_watch_fotos').delete().eq('entrenamiento_id',parent.data.id);await db.from('entrenamientos').delete().eq('id',parent.data.id);throw saved.error}
+    if(saved.error)throw saved.error
    }
    tab='Historial';await refresh();
    if(profile.rol==='usuaria'){let m=await db.rpc('actualizar_medallas');if(m.error)err(m.error);else await celebrate(m.data||[],records,newLeads(before,rows,new Date().toLocaleDateString('sv-SE').slice(0,7)))}
