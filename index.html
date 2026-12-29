@@ -445,11 +445,11 @@ async function readAppleWatchScreenshot(file){
   if(effort)extra.push('Esfuerzo: '+effort);
   const watchNotes=[zones,...extra].filter(Boolean).join('\n');
   return {text:raw,confidence,values:{
-   fc_media:findNearNumber('(?:(?:average|avg\.?|media|promedio)\s*(?:heart\s*rate|frecuencia\s*card[ií]aca|\bhr\b|\bbpm\b|\bppm\b)|(?:fc|frecuencia\s*card[ií]aca)\s*media|heart\s*rate\s*average)',35,230),
-   fc_maxima:findNearNumber('(?:(?:maximum|max\.?|m[aá]xima)\s*(?:heart\s*rate|frecuencia\s*card[ií]aca|\bhr\b|\bbpm\b|\bppm\b)|(?:fc|frecuencia\s*card[ií]aca)\s*m[aá]xima|heart\s*rate\s*max)',35,230),
+   fc_media:findNearNumber(String.raw`(?:(?:average|avg\.?|media|promedio)\s*(?:heart\s*rate|frecuencia\s*card[ií]aca|\bhr\b|\bbpm\b|\bppm\b)|(?:fc|frecuencia\s*card[ií]aca)\s*media|heart\s*rate\s*average)`,35,230),
+   fc_maxima:findNearNumber(String.raw`(?:(?:maximum|max\.?|m[aá]xima)\s*(?:heart\s*rate|frecuencia\s*card[ií]aca|\bhr\b|\bbpm\b|\bppm\b)|(?:fc|frecuencia\s*card[ií]aca)\s*m[aá]xima|heart\s*rate\s*max)`,35,230),
    calorias_activas:findCalories('active'),
    calorias_totales:findCalories('total'),
-   duracion_min:duration,distancia_km:(()=>{const i=lines.findIndex(x=>/(?:distance|distancia)(?:\s+total)?/i.test(x));if(i<0)return null;const chunk=[lines[i],lines[i+1]||'',lines[i+2]||''].join(' ');const m=chunk.match(/(?:distance|distancia)(?:\s+total)?[^\d]{0,45}(\d{1,2})\s*([.,])\s*(\d{1,2})/i);if(m){const n=Number(m[1]+'.'+m[3]);return n>0&&n<100?n:null}const compact=chunk.match(/(?:distance|distancia)(?:\s+total)?[^\d]{0,45}(\d{3})\b/i);if(compact){const n=Number(compact[1])/100;return n>0&&n<100?n:null}return null})(),
+   duracion_min:duration,distancia_km:(()=>{const i=lines.findIndex(x=>/(?:distance|distancia)(?:\s+total)?/i.test(x));if(i<0)return null;const label=/(?:distance|distancia)(?:\s+total)?/i,chunk=[lines[i],lines[i+1]||'',lines[i+2]||''].join(' '),pos=chunk.search(label),area=chunk.slice(pos+chunk.match(label)[0].length).slice(0,120);let m=area.match(/(?:^|[^\d])(\d{1,2})\s*([.,])\s*(\d{1,2})(?:[^\d]|$)/);if(m){const n=Number(m[1]+'.'+m[3]);return n>0&&n<100?n:null}m=area.match(/(?:^|[^\d])(\d)\s+(\d{1,2})(?:[^\d]|$)/);if(m){const n=Number(m[1]+'.'+m[2]);return n>0&&n<100?n:null}m=area.match(/(?:^|[^\d])(\d{3})(?:[^\d]|$)/);if(m){const n=Number(m[1])/100;return n>0&&n<100?n:null}return null})(),
    ritmo_min_km:(()=>{const i=all.search(/(?:average\s*pace|avg\.?\s*pace|ritmo\s*medio|ritmo|pace)/i);if(i<0)return null;const area=all.slice(i,i+180),m=area.match(/(\d{1,2})\s*(?::|['′’])\s*(\d{2})\s*(?:["″”]|min(?:utos?)?)?/i);return m?Number(m[1])+Number(m[2])/60:null})(),
    pasos:findValue('(?:steps|pasos)'),desnivel_m:findValue('(?:elevation\s*gain|desnivel(?:\s*positivo)?|ascenso)')
   },zones:watchNotes};
