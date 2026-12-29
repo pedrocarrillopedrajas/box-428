@@ -418,7 +418,7 @@ async function readAppleWatchScreenshot(file){
   };
   const duration=(()=>{const i=all.search(/(?:total time|duration|duraci[oó]n|tiempo total|workout time)/i);if(i<0)return null;const area=all.slice(i,i+180),m=area.match(/(?:^|[^\d])(\d{1,2}):(\d{2}):(\d{2})(?:[^\d]|$)|(?:^|[^\d])(\d{1,2}):(\d{2})(?:[^\d]|$)/);if(!m)return null;if(m[3]!==undefined)return Number(m[1])*60+Number(m[2])+Number(m[3])/60;return Number(m[4])+Number(m[5])/60})();
   const extra=[];
-  const interval=(()=>{const i=all.search(/(?:intervalo|rango)\s*(?:de\s*)?(?:fc|frecuencia(?:\s*card[ií]aca)?)/i);if(i<0)return null;const m=all.slice(i,i+140).match(/(\d{2,3})\s*(?:-|–|—|a|to)\s*(\d{2,3})\s*(?:lpm|ppm|bpm)?/i);return m?{min:Number(m[1]),max:Number(m[2])}:null})();
+  const interval=(()=>{const i=all.search(/(?:intervalo|rango)/i);if(i<0)return null;const m=all.slice(i,i+140).match(/(\d{2,3})\s*(?:-|–|—|a|to)\s*(\d{2,3})\s*(?:lpm|ppm|bpm)?/i);return m?{min:Number(m[1]),max:Number(m[2])}:null})();
   const altitude=(()=>{const i=all.search(/(?:altitud|altitude)/i);if(i<0)return null;const m=all.slice(i,i+100).match(/(?:máx\.?\s*)?(\d{2,4})\s*m(?:\b|\.)/i);return m?Number(m[1]):null})();
   const effort=(()=>{const i=all.search(/(?:esfuerzo|effort)/i);if(i<0)return null;const m=all.slice(i,i+100).match(/(?:nivel\s*)?(\d)\s*(?:suave|moderado|duro|fácil|easy|moderate|hard)?/i);return m?m[0].trim():null})();
   const zones=lines.filter(x=>/(zone|zona|z[1-5]|heart rate|frecuencia)/i.test(x)).join('\n');
@@ -429,8 +429,8 @@ async function readAppleWatchScreenshot(file){
   return {text:raw,confidence,values:{
    fc_media:findValue('(?:(?:average|avg\.?|media|promedio)\s*(?:heart\s*rate|frecuencia\s*card[ií]aca|\bhr\b|\bbpm\b|\bppm\b)|(?:fc|frecuencia\s*card[ií]aca)\s*media)'),
    fc_maxima:findValue('(?:maximum|max\.?|m[aá]xima)\s*(?:heart\s*rate|frecuencia\s*card[ií]aca|\bhr\b|\bbpm\b|\bppm\b)'),
-   calorias_activas:findValue('(?:active\s*calories|calor[ií]as\s*activas)','calories'),
-   calorias_totales:findValue('(?:total\s*calories|calor[ií]as\s*totales)','calories'),
+   calorias_activas:findValue('(?:active\s*(?:kilo)?calories|(?:kilo)?calor[ií]as\s*activas)','calories'),
+   calorias_totales:findValue('(?:total\s*(?:de\s*)?(?:kilo)?calories|(?:total\s*de\s*)?(?:kilo)?calor[ií]as)','calories'),
    duracion_min:duration,distancia_km:(()=>{const i=lines.findIndex(x=>/(?:distance|distancia)(?:\s+total)?/i.test(x));if(i<0)return null;const chunk=[lines[i],lines[i+1]||'',lines[i+2]||''].join(' ');const m=chunk.match(/(?:distance|distancia)(?:\s+total)?[^\d]{0,45}(\d{1,2})\s*([.,])\s*(\d{1,2})/i);if(m){const n=Number(m[1]+'.'+m[3]);return n>0&&n<100?n:null}const compact=chunk.match(/(?:distance|distancia)(?:\s+total)?[^\d]{0,45}(\d{3})\b/i);if(compact){const n=Number(compact[1])/100;return n>0&&n<100?n:null}return null})(),
    ritmo_min_km:(()=>{const i=all.search(/(?:average\s*pace|avg\.?\s*pace|ritmo\s*medio|ritmo|pace)/i);if(i<0)return null;const area=all.slice(i,i+180),m=area.match(/(\d{1,2})\s*(?::|['′’])\s*(\d{2})\s*(?:["″”]|min(?:utos?)?)?/i);return m?Number(m[1])+Number(m[2])/60:null})(),
    pasos:findValue('(?:steps|pasos)'),desnivel_m:findValue('(?:elevation\s*gain|desnivel(?:\s*positivo)?|ascenso)')
