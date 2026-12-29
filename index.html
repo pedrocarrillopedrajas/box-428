@@ -423,8 +423,8 @@ async function readAppleWatchScreenshot(file){
    fc_maxima:findValue('(?:maximum|max\.?|m[aá]xima)\s*(?:heart\s*rate|frecuencia\s*card[ií]aca|\bhr\b|\bbpm\b|\bppm\b)'),
    calorias_activas:findValue('(?:active\s*calories|calor[ií]as\s*activas)','calories'),
    calorias_totales:findValue('(?:total\s*calories|calor[ií]as\s*totales)','calories'),
-   duracion_min:duration,distancia_km:findValue('(?:distance|distancia)','distance'),
-   ritmo_min_km:(()=>{const m=all.match(/(?:average\s*pace|avg\.?\s*pace|ritmo\s*medio|ritmo|pace)[^0-9]{0,20}(\d{1,2}):(\d{2})/i);return m?Number(m[1])+Number(m[2])/60:null})(),
+   duracion_min:duration,distancia_km:(()=>{const i=lines.findIndex(x=>/(?:distance|distancia)(?:\s+total)?/i.test(x));if(i<0)return null;const chunk=[lines[i],lines[i+1]||'',lines[i+2]||''].join(' ');const m=chunk.match(/(?:distance|distancia)(?:\s+total)?[^\d]{0,45}(\d{1,2})\s*([.,])\s*(\d{1,2})/i);if(m){const n=Number(m[1]+'.'+m[3]);return n>0&&n<100?n:null}const compact=chunk.match(/(?:distance|distancia)(?:\s+total)?[^\d]{0,45}(\d{3})\b/i);if(compact){const n=Number(compact[1])/100;return n>0&&n<100?n:null}return null})(),
+   ritmo_min_km:(()=>{const m=all.match(/(?:average\s*pace|avg\.?\s*pace|ritmo\s*medio|ritmo|pace)[^0-9]{0,30}(\d{1,2})\s*(?::|['′’])\s*(\d{2})\s*(?:["″”]|min(?:utos?)?)?\s*(?:\/\s*km|km)?/i);return m?Number(m[1])+Number(m[2])/60:null})(),
    pasos:findValue('(?:steps|pasos)'),desnivel_m:findValue('(?:elevation\s*gain|desnivel\s*positivo|ascenso)')
   },zones};
  }finally{if(bitmap)bitmap.close?.();if(canvas){canvas.width=1;canvas.height=1}}
