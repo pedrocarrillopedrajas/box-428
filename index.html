@@ -421,6 +421,47 @@ async function readAppleWatchScreenshot(file){
     candidates.push({value,score:(below?Math.max(0,w.cy-label.y1):45)+dx*.22+(nearUnit?0:unitOptional?35:85)+(right?35:0)})}
    candidates.sort((a,b)=>a.score-b.score);return candidates[0]?.value??null};
   const sf=(label,unit,min,max,opts)=>spatialFind(label,unit,min,max,opts);
+  const findElevationBelowLabel=()=>{
+   if(!spatialWords.length)return null;
+   const rows=[];
+   for(const w of [...spatialWords].sort((a,b)=>a.cy-b.cy||a.x0-b.x0)){
+    let row=rows.find(r=>Math.abs(r.cy-w.cy)<=Math.max(10,(w.y1-w.y0)*.7));
+    if(!row){row={cy:w.cy,words:[]};rows.push(row)}
+    row.words.push(w);row.cy=row.words.reduce((n,x)=>n+x.cy,0)/row.words.length;
+   }
+   const labels=[];
+   for(const row of rows){
+    row.words.sort((a,b)=>a.x0-b.x0);
+    for(let i=0;i<row.words.length;i++)for(let j=i;j<Math.min(row.words.length,i+8);j++){
+     const phrase=normOcr(row.words.slice(i,j+1).map(w=>w.text).join(' '));
+     if(/(?:desnivel(?: positivo)?|elevation gain|ascenso)/i.test(phrase)){
+      const part=row.words.slice(i,j+1);
+      labels.push({x0:Math.min(...part.map(w=>w.x0)),x1:Math.max(...part.map(w=>w.x1)),y1:Math.max(...part.map(w=>w.y1)),cx:part.reduce((n,w)=>n+w.cx,0)/part.length});
+     }
+    }
+   }
+   const candidates=[];
+   for(const label of labels)for(const row of rows){
+    if(row.cy<=label.y1-3||row.cy-label.y1>180)continue;
+    for(let i=0;i<row.words.length;i++){
+     const w=row.words[i],raw=w.text.trim();
+     let m=raw.match(/^([0-9]{1,4}(?:[.,][0-9]+)?)\\s*(?:m|meters|metres|metros)$/i),value=m?Number(m[1].replace(',','.')):null;
+     if(value===null){
+      m=raw.match(/^([0-9]{1,4})$/);
+      if(!m)continue;
+      const unit=row.words.find(u=>u!==w&&/^(?:m|meters|metres|metros)$/i.test(u.text.trim())&&Math.abs(u.cy-w.cy)<=Math.max(18,(w.y1-w.y0))&&Math.abs(u.x0-w.x1)<90);
+      if(!unit)continue;
+      value=Number(m[1]);
+     }
+     if(!Number.isFinite(value)||value<1||value>5000)continue;
+     const center=(w.x0+w.x1)/2,overlap=center>=label.x0-100&&center<=label.x1+100;
+     if(!overlap)continue;
+     candidates.push({value,score:(row.cy-label.y1)+Math.abs(center-label.cx)*.12});
+    }
+   }
+   candidates.sort((a,b)=>a.score-b.score);
+   return candidates[0]?.value??null;
+  };
   const findPacePerKm=()=>{
    if(!spatialWords.length)return null;const rows=[];
    for(const w of [...spatialWords].sort((a,b)=>a.cy-b.cy||a.x0-b.x0)){let row=rows.find(r=>Math.abs(r.cy-w.cy)<=Math.max(10,(w.y1-w.y0)*.7));if(!row){row={cy:w.cy,words:[]};rows.push(row)}row.words.push(w);row.cy=row.words.reduce((n,x)=>n+x.cy,0)/row.words.length}
@@ -490,7 +531,7 @@ async function readAppleWatchScreenshot(file){
    calorias_totales:sf(/(?:total energy|total calories|calorias totales|calorias total|energia total|total)/,/^(?:kcal|cal|calories)$/,20,3000,{unitOptional:true})??findNearNumber('(?:(?:total|resting\\s*\\+\\s*active)\\s*(?:energy|calories|kcal)|calor[ií]as?\\s*totales?|energ[ií]a\\s*total|total\\s*calor[ií]as?)',20,3000)??(()=>{const normalized=normOcr(all),at=normalized.search(/(?:total de )?(?:kilocalorias|calorias totales|total calories|total energy)/i);if(at<0)return null;const area=normalized.slice(at,at+260),m=area.match(/([0-9][a-z0-9]{1,4})\\s*kcal/i);if(!m)return null;const digits=m[1].toUpperCase().replace(/A/g,'4').replace(/[GQ]/g,'6').replace(/D/g,'0').replace(/O/g,'0').replace(/[IL]/g,'1').replace(/S/g,'5');const n=Number(digits);return Number.isFinite(n)&&n>=20&&n<=3000?n:null})(),
    duracion_min:duration,distancia_km:sf(/(?:distance|distancia)(?: total)?/,/^(?:km|kilometers|kilometres)$/,0.1,100),
    ritmo_min_km:findPacePerKm(),
-   desnivel_m:findLabeledUnitNumber('(?:elevation\\s*gain|desnivel(?:\\s*positivo)?|ascenso)',1,5000)??sf(/(?:elevation gain|desnivel positivo|desnivel|ascenso)/,/^(?:m|meters|metres|metros)$/,1,5000)
+   desnivel_m:findElevationBelowLabel()
   },zones:watchNotes};
  }finally{if(bitmap)bitmap.close?.();if(canvas){canvas.width=1;canvas.height=1}}
 }
