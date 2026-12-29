@@ -212,6 +212,28 @@
 .muscle-body-maps{width:100%!important;max-width:600px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:clamp(10px,4vw,24px)!important}
 .muscle-body-maps svg{width:100%!important;height:auto!important;max-width:290px!important;justify-self:center!important}
 @media(max-width:480px){#muscle-month-panel{padding:14px!important}#muscle-month-panel .muscle-month-label{min-height:106px!important;padding:12px!important}#muscle-month-panel .muscle-month-label input#muscle-month{height:56px!important;font-size:17px!important}.muscle-body-maps{gap:7px!important}}
+
+/* Estudios de evolución BOX */
+.evo-section{margin:14px 0;padding:17px;background:#17191b;border:1px solid #3c3e40;border-radius:16px}
+.evo-section h3{margin:0 0 10px;color:#ffda25}
+.evo-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.evo-kpis>div,.evo-compare>div{padding:12px;background:#242628;border:1px solid #393b3d;border-radius:12px;min-width:0}
+.evo-kpis small,.evo-kpis span,.evo-compare small,.evo-compare span{display:block;color:#aaa;font-size:12px}
+.evo-kpis b,.evo-compare b{display:block;color:#ffda25;font-size:27px;margin:5px 0}
+.evo-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.evo-list{display:flex;flex-direction:column;gap:7px}
+.evo-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #353739}
+.evo-row:last-child{border-bottom:0}
+.evo-row>div:first-child{min-width:0}
+.evo-row b{display:block;overflow-wrap:anywhere}
+.evo-row small,.evo-values span{display:block;color:#aaa;font-size:12px;margin-top:3px}
+.evo-values{text-align:right;flex:0 0 auto}
+.evo-values strong{color:#ffda25;font-size:18px}
+.evo-barrow{display:grid;grid-template-columns:minmax(90px,1fr) 2fr 28px 75px;align-items:center;gap:8px;margin:10px 0;font-size:13px}
+.evo-barrow>div{height:12px;background:#353739;border-radius:20px;overflow:hidden}
+.evo-barrow i{display:block;height:100%;background:linear-gradient(90deg,#c59b00,#ffda25);border-radius:20px}
+.evo-barrow small{color:#aaa;text-align:right}
+@media(max-width:600px){.evo-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.evo-barrow{grid-template-columns:1fr 1.4fr 22px}.evo-barrow small{display:none}.evo-section{padding:13px}.evo-row{align-items:flex-start}}
 </style><header><h1>BOX 4.28</h1>¡Las Diviloves más fuertes de <img class="flag" alt="España" src="https://upload.wikimedia.org/wikipedia/en/9/9a/Flag_of_Spain.svg">!</header><main id="app">Cargando…</main><script>
 window.__boxBootError='';window.addEventListener('error',e=>{window.__boxBootError=e.message||'Error al cargar un recurso: '+(e.target?.src||e.target?.tagName||'desconocido')},{capture:true});window.addEventListener('unhandledrejection',e=>{window.__boxBootError=String(e.reason?.message||e.reason||'Error asíncrono')});window.__boxBootTimer=setTimeout(()=>{const a=document.getElementById('app');if(a&&a.textContent.trim()==='Cargando…'){a.innerHTML='<section><h2>BOX no ha podido arrancar</h2><p>La aplicación sigue esperando una respuesta del servidor o no ha podido cargar sus componentes.</p><p id="boxBootDetail" class="error"></p><p>Comprueba tu conexión y pulsa Reintentar. Tus entrenamientos y datos guardados no se han modificado.</p><button id="boxRetry">Reintentar</button></section>';document.getElementById('boxBootDetail').textContent=window.__boxBootError?'Detalle técnico: '+window.__boxBootError:'No se ha recibido un detalle del navegador. Puede haber fallado la descarga del módulo principal.';document.getElementById('boxRetry').addEventListener('click',()=>location.reload())}},18000);
 window.__boxBootDone=()=>clearTimeout(window.__boxBootTimer);
@@ -598,7 +620,7 @@ function render(){window.__boxBootDone?.();let tabs=['Inicio','Entrenar','Histor
  const bestByName=new Map();
  for(const e of valid){const k=norm(e.nombre),a=bestByName.get(k)||{name:canonical(e.nombre),best:0,first:null,last:null,count:0,dates:new Set()};a.best=Math.max(a.best,Number(e.peso));a.first=a.first===null?Number(e.peso):a.first;a.last=Number(e.peso);a.count++;a.dates.add(e.date);bestByName.set(k,a)}
  const best=[...bestByName.values()];
- const prs=valid.filter(e=>{const before=valid.filter(x=>norm(x.nombre)===norm(e.nombre)&&x.date<e.date);return !before.length||Number(e.peso)>Math.max(...before.map(x=>Number(x.peso)))});
+ const prs=valid.filter(e=>{const before=valid.filter(x=>norm(x.nombre)===norm(e.nombre)&&x.date<e.date);return before.length>0&&Number(e.peso)>Math.max(...before.map(x=>Number(x.peso)))});
  const sessionsThis=monthSessions(monthNow),sessionsPrev=monthPrev?monthSessions(monthPrev):[];
  const monthGroups=new Map();
  for(const r of rs){const m=String(r.fecha||'').slice(0,7);if(!monthGroups.has(m))monthGroups.set(m,new Set());monthGroups.get(m).add(r.fecha)}
