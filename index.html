@@ -431,7 +431,8 @@ async function readAppleWatchScreenshot(file){
      const hasKm=/(?:\/\s*km|per\s*km|min\s*km|km)/.test(unitText)||spatialWords.some(x=>normOcr(x.text)==='km'&&Math.abs(x.cy-w.cy)<85&&Math.abs(x.cx-w.cx)<350);
      if(!hasKm)continue;candidates.push({value:mins+secs/60,score:Math.max(0,w.cy-label.y1)+Math.abs(w.cx-label.cx)*.18})}}
    if(candidates.length){candidates.sort((a,b)=>a.score-b.score);return candidates[0].value}
-   const text=all;const re=/(?:ritmo\s*(?:medio)?|average\s*pace|avg\s*pace|pace)[\s\S]{0,100}?(\d{1,2})\s*[:'′]\s*(\d{2})[\s\S]{0,35}?(?:\/\s*km|per\s*km|min\s*km|km)/i;const m=text.match(re);if(m&&+m[2]<60)return +m[1]+(+m[2])/60;return null;
+   const text=all;const re=/(?:ritmo\s*(?:medio)?|average\s*pace|avg\s*pace|pace)[\s\S]{0,100}?(\d{1,2})\s*[:'′]\s*(\d{2})[\s\S]{0,35}?(?:\/\s*km|per\s*km|min\s*km|km)/i;const m=text.match(re);if(m&&+m[2]<60)return +m[1]+(+m[2])/60;
+   const relaxed=/(?:ritmo(?:\\s*medio)?|average\\s*pace|avg\\s*pace|pace)[\\s\\S]{0,150}?(\\d{1,2})\\s*[:'′]\\s*(\\d{2})/i.exec(text);if(relaxed&&+relaxed[3]<60)return +relaxed[2]+(+relaxed[3])/60;return null;
   };
   const findValue=(labels,kind='number')=>{
    const re=new RegExp('(?:'+labels+')','i');
@@ -474,7 +475,7 @@ async function readAppleWatchScreenshot(file){
    fc_media:sf(/(?:average|avg|media|promedio) (?:heart rate|frecuencia cardiaca)|(?:fc|frecuencia cardiaca) media|heart rate average/,/^(?:bpm|ppm|lpm)$/,35,230),
    fc_maxima:interval?interval.max:sf(/(?:maximum|max|maxima) (?:heart rate|frecuencia cardiaca)|(?:fc|frecuencia cardiaca) maxima|heart rate max/,/^(?:bpm|ppm|lpm)$/,35,230),
    calorias_activas:sf(/(?:active energy|active calories|calorias activas|calorias de actividad|energia activa|move calories)/,/^(?:kcal|cal|calories)$/,20,3000),
-   calorias_totales:sf(/(?:total energy|total calories|calorias totales|energia total|total)/,/^(?:kcal|cal|calories)$/,20,3000)??findNearNumber('(?:(?:total|resting\\s*\\+\\s*active)\\s*(?:energy|calories|kcal)|calor[ií]as?\\s*totales?|energ[ií]a\\s*total|total\\s*calor[ií]as?)',20,3000),
+   calorias_totales:sf(/(?:total energy|total calories|calorias totales|calorias total|energia total|total)/,/^(?:kcal|cal|calories)$/,20,3000,{unitOptional:true})??findNearNumber('(?:(?:total|resting\\s*\\+\\s*active)\\s*(?:energy|calories|kcal)|calor[ií]as?\\s*totales?|energ[ií]a\\s*total|total\\s*calor[ií]as?)',20,3000),
    duracion_min:duration,distancia_km:sf(/(?:distance|distancia)(?: total)?/,/^(?:km|kilometers|kilometres)$/,0.1,100),
    ritmo_min_km:findPacePerKm(),
    desnivel_m:sf(/(?:elevation gain|desnivel positivo|desnivel|ascenso)/,/^(?:m|meters|metres|metros)$/,1,5000)
