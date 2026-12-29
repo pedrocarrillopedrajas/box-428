@@ -392,8 +392,25 @@ async function readAppleWatchScreenshot(file){
   }).catch(error=>{appleWatchOcrWorkerPromise=null;throw error});
  }
  const worker=await appleWatchOcrWorkerPromise;
- const result=await worker.recognize(file);
- const raw=String(result?.data?.text||'');
+ const passes=[];
+ const first=await worker.recognize(file);
+ if(first?.data?.text)passes.push(String(first.data.text));
+ // Segundo pase con imagen ampliada y contraste reforzado para mejorar cifras pequeñas.
+ try{
+  if(typeof createImageBitmap==='function'){
+   const bitmap=await createImageBitmap(file);
+   const canvas=document.createElement('canvas'),scale=Math.min(3,Math.max(2,1800/Math.max(bitmap.width,bitmap.height)));
+   canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});
+   ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+   const frame=ctx.getImageData(0,0,canvas.width,canvas.height),px=frame.data;
+   for(let i=0;i<px.length;i+=4){const gray=px[i]*.299+px[i+1]*.587+px[i+2]*.114;const enhanced=Math.max(0,Math.min(255,(gray-128)*1.65+128));px[i]=px[i+1]=px[i+2]=enhanced;}
+   ctx.putImageData(frame,0,0);
+   const second=await worker.recognize(canvas.toDataURL('image/png'));
+   if(second?.data?.text)passes.push(String(second.data.text));
+  }
+ }catch(error){/* Si no se puede mejorar la imagen, se mantiene el primer reconocimiento. */}
+ const raw=passes.join('\n');
  const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const all=lines.join(' ');
  const findValue=(labels,kind='number')=>{
