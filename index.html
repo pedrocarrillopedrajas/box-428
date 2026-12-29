@@ -386,75 +386,48 @@ function watchPanelHTML(r){
 let appleWatchOcrWorkerPromise;
 async function readAppleWatchScreenshot(file){
  if(!appleWatchOcrWorkerPromise){
-  appleWatchOcrWorkerPromise=import('https://cdn.jsdelivr.net/npm/tesseract.js@5/+esm').then(async mod=>{
-   const worker=await mod.createWorker('eng+spa');
-   return worker;
-  }).catch(error=>{appleWatchOcrWorkerPromise=null;throw error});
+  appleWatchOcrWorkerPromise=import('https://cdn.jsdelivr.net/npm/tesseract.js@5/+esm').then(async mod=>mod.createWorker('eng+spa')).catch(error=>{appleWatchOcrWorkerPromise=null;throw error});
  }
  const worker=await appleWatchOcrWorkerPromise;
- const passes=[];
- const first=await worker.recognize(file);
- if(first?.data?.text)passes.push(String(first.data.text));
- // Segundo pase con imagen ampliada y contraste reforzado para mejorar cifras pequeñas.
+ let bitmap=null,canvas=null,imageForOcr=file;
  try{
   if(typeof createImageBitmap==='function'){
-   const bitmap=await createImageBitmap(file);
-   const canvas=document.createElement('canvas'),scale=Math.min(3,Math.max(2,1800/Math.max(bitmap.width,bitmap.height)));
-   canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+   bitmap=await createImageBitmap(file);
+   const scale=Math.min(1,1500/Math.max(bitmap.width,bitmap.height));
+   canvas=document.createElement('canvas');
+   canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+   canvas.height=Math.max(1,Math.round(bitmap.height*scale));
    const ctx=canvas.getContext('2d',{willReadFrequently:true});
-   ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+   if(!ctx)throw new Error('No se pudo preparar la imagen');
+   ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+   bitmap.close?.();bitmap=null;
    const frame=ctx.getImageData(0,0,canvas.width,canvas.height),px=frame.data;
-   for(let i=0;i<px.length;i+=4){const gray=px[i]*.299+px[i+1]*.587+px[i+2]*.114;const enhanced=Math.max(0,Math.min(255,(gray-128)*1.65+128));px[i]=px[i+1]=px[i+2]=enhanced;}
+   for(let i=0;i<px.length;i+=4){const gray=px[i]*.299+px[i+1]*.587+px[i+2]*.114,enhanced=Math.max(0,Math.min(255,(gray-128)*1.45+128));px[i]=px[i+1]=px[i+2]=enhanced}
    ctx.putImageData(frame,0,0);
-   const second=await worker.recognize(canvas.toDataURL('image/png'));
-   if(second?.data?.text)passes.push(String(second.data.text));
+   imageForOcr=canvas.toDataURL('image/jpeg',.82);
   }
- }catch(error){/* Si no se puede mejorar la imagen, se mantiene el primer reconocimiento. */}
- const raw=passes.join('\n');
- const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
- const all=lines.join(' ');
- const findValue=(labels,kind='number')=>{
-  const re=new RegExp('(?:'+labels+')','i');
-  for(let i=0;i<lines.length;i++){
-   if(re.test(lines[i])){
-    const chunk=[lines[i],lines[i+1]||'',lines[i+2]||''].join(' ');
-    const after=chunk.replace(re,' ');
-    const tokens=[...after.matchAll(/[0-9]+(?:[.,][0-9]+)?/g)].map(m=>Number(m[0].replace(',','.'))).filter(Number.isFinite);
-    const joined=[...after.matchAll(/(?:^|\\D)([0-9])\\s+([0-9])\\s+([0-9])(?:\\D|$)/g)].map(m=>Number(m[1]+m[2]+m[3]));
-    const candidates=[...tokens,...joined];
-    if(candidates.length){
-     let n=candidates[0];
-     if(kind==='calories'&&n<20){const plausible=candidates.find(v=>v>=50&&v<=3000);if(plausible!==undefined)n=plausible}
-     if(kind==='distance'&&n>100&&n<=1000)n=n/100;
-     return n;
-    }
+  const result=await worker.recognize(imageForOcr),raw=String(result?.data?.text||''),lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),all=lines.join(' ');
+  const findValue=(labels,kind='number')=>{
+   const re=new RegExp('(?:'+labels+')','i');
+   for(let i=0;i<lines.length;i++)if(re.test(lines[i])){
+    const chunk=[lines[i],lines[i+1]||'',lines[i+2]||''].join(' '),after=chunk.replace(re,' ');
+    const tokens=[...after.matchAll(/[0-9]+(?:[.,][0-9]+)?/g)].map(m=>Number(m[0].replace(',','.'))).filter(Number.isFinite),joined=[...after.matchAll(/(?:^|\D)([0-9])\s+([0-9])\s+([0-9])(?:\D|$)/g)].map(m=>Number(m[1]+m[2]+m[3])),candidates=[...tokens,...joined];
+    if(candidates.length){let n=candidates[0];if(kind==='calories'&&n<20){const plausible=candidates.find(v=>v>=50&&v<=3000);if(plausible!==undefined)n=plausible}if(kind==='distance'&&n>100&&n<=1000)n=n/100;return n}
    }
-  }
-  return null;
- };
- const duration=(()=>{
-  const m=all.match(/(?:total time|duration|duraci[oó]n|tiempo total|workout time)[^\d]{0,20}(\d{1,2}:)?(\d{1,2}:\d{2})/i);
-  if(!m)return null;
-  const parts=m[0].match(/(\d{1,2}:)?(\d{1,2}):(\d{2})$/);
-  if(!parts)return null;
-  return parts[1]?Number(parts[1].slice(0,-1))*60+Number(parts[2])+Number(parts[3])/60:Number(parts[2])+Number(parts[3])/60;
- })();
- const zones=lines.filter(x=>/(zone|zona|z[1-5]|heart rate|frecuencia)/i.test(x)).join('\n');
- return {
-  text:raw,
-  values:{
-   fc_media:findValue('(?:average|avg\\.?|media|promedio)\\s*(?:heart\\s*rate|frecuencia\\s*card[ií]aca|\\bhr\\b|\\bbpm\\b|\\bppm\\b)'),
-   fc_maxima:findValue('(?:maximum|max\\.?|m[aá]xima)\\s*(?:heart\\s*rate|frecuencia\\s*card[ií]aca|\\bhr\\b|\\bbpm\\b|\\bppm\\b)'),
-   calorias_activas:findValue('(?:active\\s*calories|calor[ií]as\\s*activas)','calories'),
-   calorias_totales:findValue('(?:total\\s*calories|calor[ií]as\\s*totales)','calories'),
-   duracion_min:duration,
-   distancia_km:findValue('(?:distance|distancia)','distance'),
-   ritmo_min_km:(()=>{const m=all.match(/(?:average\\s*pace|avg\\.?\\s*pace|ritmo\\s*medio|ritmo|pace)[^0-9]{0,20}(\\d{1,2}):(\\d{2})/i);return m?Number(m[1])+Number(m[2])/60:null})(),
-   pasos:findValue('(?:steps|pasos)'),
-   desnivel_m:findValue('(?:elevation\\s*gain|desnivel\\s*positivo|ascenso)')
-  },
-  zones
- };
+   return null;
+  };
+  const duration=(()=>{const m=all.match(/(?:total time|duration|duraci[oó]n|tiempo total|workout time)[^\d]{0,20}(\d{1,2}:)?(\d{1,2}:\d{2})/i);if(!m)return null;const p=m[0].match(/(\d{1,2}:)?(\d{1,2}):(\d{2})$/);if(!p)return null;return p[1]?Number(p[1].slice(0,-1))*60+Number(p[2])+Number(p[3])/60:Number(p[2])+Number(p[3])/60})();
+  const zones=lines.filter(x=>/(zone|zona|z[1-5]|heart rate|frecuencia)/i.test(x)).join('\n');
+  return {text:raw,values:{
+   fc_media:findValue('(?:average|avg\.?|media|promedio)\s*(?:heart\s*rate|frecuencia\s*card[ií]aca|\bhr\b|\bbpm\b|\bppm\b)'),
+   fc_maxima:findValue('(?:maximum|max\.?|m[aá]xima)\s*(?:heart\s*rate|frecuencia\s*card[ií]aca|\bhr\b|\bbpm\b|\bppm\b)'),
+   calorias_activas:findValue('(?:active\s*calories|calor[ií]as\s*activas)','calories'),
+   calorias_totales:findValue('(?:total\s*calories|calor[ií]as\s*totales)','calories'),
+   duracion_min:duration,distancia_km:findValue('(?:distance|distancia)','distance'),
+   ritmo_min_km:(()=>{const m=all.match(/(?:average\s*pace|avg\.?\s*pace|ritmo\s*medio|ritmo|pace)[^0-9]{0,20}(\d{1,2}):(\d{2})/i);return m?Number(m[1])+Number(m[2])/60:null})(),
+   pasos:findValue('(?:steps|pasos)'),desnivel_m:findValue('(?:elevation\s*gain|desnivel\s*positivo|ascenso)')
+  },zones};
+ }finally{if(bitmap)bitmap.close?.();if(canvas){canvas.width=1;canvas.height=1}}
 }
 async function bindWatchPanels(c){
  if(watchSchemaError){c.querySelectorAll('[data-watch-panel]').forEach(p=>{let n=p.querySelector('[data-watch-status]');if(n)n.textContent='Pendiente de configurar el almacenamiento Apple Watch en Supabase.'});return}
